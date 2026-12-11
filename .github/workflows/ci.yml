@@ -1,0 +1,30 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install libpcap
+        run: sudo apt-get update && sudo apt-get install -y libpcap-dev
+      - name: Build (with live capture support)
+        run: make
+      - name: Run detection tests on the sample captures
+        run: make test
+      - name: Show the report for the mixed-attack capture
+        run: ./traffic_analyzer -r samples/mixed_attacks.pcap -o results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: analysis-results
+          path: results/
+
+  build-no-libpcap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build file-analysis-only version (no libpcap)
+        run: make nolibpcap && ./tests/run_tests.sh ./traffic_analyzer

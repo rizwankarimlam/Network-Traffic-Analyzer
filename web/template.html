@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network Traffic Analyzer — Live Demo</title>
+<meta name="description" content="C++ network traffic analyzer compiled to WebAssembly. Detects DDoS, SYN floods, port scans, ARP and IP spoofing in pcap files, right in your browser.">
+<style>
+:root{--bg:#0b1120;--card:#111a2e;--card2:#0f1729;--line:#1f2a44;--ink:#e2e8f0;--mute:#8b9bb8;--hi:#38bdf8;
+--crit:#ef4444;--high:#f97316;--med:#eab308;--low:#3b82f6;--ok:#22c55e;--tot:#60a5fa;--syn:#f87171;--icmp:#fbbf24}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--hi)}
+header{padding:28px 24px 18px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0f1a33,#0b1120)}
+header .in,main{max-width:1200px;margin:0 auto}
+h1{margin:0;font-size:26px;letter-spacing:-.3px}
+h1 .bar{display:block;width:56px;height:4px;background:#f05a3c;border-radius:2px;margin-top:8px}
+.sub{color:var(--mute);margin:10px 0 0;font-size:14px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{font-size:12px;padding:3px 10px;border:1px solid var(--line);border-radius:999px;color:var(--mute);background:var(--card2)}
+.chip b{color:var(--ink);font-weight:600}
+main{padding:20px 24px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.card h2{margin:0 0 12px;font-size:16px;font-weight:650}
+.card h2 small{color:var(--mute);font-weight:400;font-size:13px;margin-left:6px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.row3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:16px}
+.scen{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.btn{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:10px 12px;font:inherit;font-size:14px;cursor:pointer;text-align:left;transition:.15s}
+.btn:hover{border-color:var(--hi)}
+.btn.on{border-color:var(--hi);background:#0c2a40}
+.btn .t{display:block;font-weight:600}
+.btn .d{display:block;font-size:12px;color:var(--mute)}
+.drop{margin-top:10px;border:1.5px dashed #33456b;border-radius:10px;padding:14px;text-align:center;color:var(--mute);cursor:pointer;font-size:14px}
+.drop.over{border-color:var(--hi);color:var(--ink);background:#0c2a40}
+.drop b{color:var(--ink)}
+.thr{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:12px;font-size:12px;color:var(--mute)}
+.thr label{display:flex;flex-direction:column;gap:3px}
+.thr input{width:92px;background:var(--card2);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:6px 8px;font:inherit;font-size:14px}
+.status{margin-top:10px;font-size:13px;color:var(--mute);min-height:20px}
+.status.err{color:var(--crit)}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .l{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.5px}
+.kpi .v{font-size:26px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.alerts{display:flex;flex-direction:column;gap:10px}
+.alert{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:10px 14px;background:var(--card2)}
+.alert .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sev{font-size:11px;font-weight:700;padding:2px 8px;border-radius:5px;background:var(--c);color:#fff;letter-spacing:.5px}
+.alert .ty{font-weight:650}
+.alert .de{margin:4px 0 6px;font-size:14px}
+.alert .meta{font-size:12.5px;color:var(--mute)}
+.alert .meta b{color:#cbd5e1;font-weight:600}
+.none{padding:18px;text-align:center;border:1px dashed var(--line);border-radius:10px;color:var(--ok)}
+.tools{display:flex;gap:8px;margin-left:auto}
+.sbtn{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer}
+.sbtn:hover{border-color:var(--hi)}
+.hd{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.hd h2{margin:0}
+svg text{fill:var(--mute);font-size:11px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.hbar{display:grid;grid-template-columns:110px 1fr 54px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+.hbar .n{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar .b{height:12px;background:#1b2740;border-radius:3px;overflow:hidden}
+.hbar .b span{display:block;height:100%;border-radius:3px}
+.hbar .c{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+.filter{background:var(--card2);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:6px 10px;font:inherit;font-size:13px;width:280px}
+.tbl{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font:12.5px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace}
+th{position:sticky;top:0;background:#16213a;text-align:left;padding:6px 8px;color:#cbd5e1;font-weight:600}
+td{padding:4px 8px;border-top:1px solid #172138;white-space:nowrap}
+td:last-child{white-space:normal}
+tr.sus td{background:#2a1215}
+tr.sus td:first-child{box-shadow:inset 3px 0 var(--crit)}
+.p-TCP{color:#a5b4fc}.p-UDP{color:#93c5fd}.p-DNS{color:#67e8f9}.p-HTTP{color:#86efac}.p-ICMP{color:#fcd34d}.p-ARP{color:#f9a8d4}
+.more{margin-top:8px;font-size:12.5px;color:var(--mute)}
+.how{font-size:14px;color:#cbd5e1}
+.how ol{margin:6px 0;padding-left:20px}
+.how code{background:var(--card2);padding:1px 5px;border-radius:4px;font-size:13px}
+.note{font-size:13px;color:var(--mute)}
+footer{text-align:center;color:var(--mute);font-size:13px;padding:10px 0 30px}
+.hidden{display:none}
+@media(max-width:900px){.row,.row3{grid-template-columns:1fr}.scen{grid-template-columns:1fr 1fr}.kpis{grid-template-columns:repeat(2,1fr)}.filter{width:100%}}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <h1>Network Traffic Analyzer<span class="bar"></span></h1>
+  <p class="sub">Capture and analyze network traffic to detect suspicious activity such as DDoS attacks, port scans and ARP / IP spoofing.
+  The detection engine is written in <b>C++</b> and compiled to <b>WebAssembly</b>, so the same code as the command-line tool runs here, entirely in your browser. Files you open are never uploaded.</p>
+  <div class="chips">
+    <span class="chip"><b>C++17</b> engine</span><span class="chip"><b>WebAssembly</b> in the browser</span>
+    <span class="chip"><b>libpcap</b> live capture (CLI)</span><span class="chip">reads <b>.pcap</b> &amp; <b>.pcapng</b></span>
+    <span class="chip">alerts mapped to <b>MITRE ATT&amp;CK</b></span>
+    <span class="chip"><a href="https://github.com/rizwankarimlam/Network-Traffic-Analyzer">Source on GitHub →</a></span>
+  </div>
+</div></header>
+
+<main>
+<div class="card">
+  <h2>1. Choose traffic to analyze <small>simulated captures, or open your own Wireshark file</small></h2>
+  <div class="scen" id="scen"></div>
+  <div class="drop" id="drop">Drop a <b>.pcap</b> or <b>.pcapng</b> file here, or <b>click to choose one</b> (for example a capture you saved in Wireshark)
+    <input type="file" id="file" accept=".pcap,.pcapng,.cap" class="hidden"></div>
+  <div class="thr">
+    <label>SYN/sec (SYN flood)<input type="number" id="t_syn" value="100" min="1"></label>
+    <label>Pings/sec (ICMP flood)<input type="number" id="t_icmp" value="50" min="1"></label>
+    <label>Ports (port scan)<input type="number" id="t_scan" value="20" min="1"></label>
+    <label>TTL spread (spoofing)<input type="number" id="t_ttl" value="10" min="1"></label>
+    <label>Sources (DDoS)<input type="number" id="t_ddos" value="50" min="1"></label>
+    <span class="note">Detection thresholds — change them and the capture is re-analyzed.</span>
+  </div>
+  <div class="status" id="status">Loading the C++ engine…</div>
+</div>
+
+<div id="results" class="hidden">
+  <div class="kpis">
+    <div class="kpi"><div class="l">Packets</div><div class="v" id="k_pk">–</div></div>
+    <div class="kpi"><div class="l">Duration</div><div class="v" id="k_du">–</div></div>
+    <div class="kpi"><div class="l">Data</div><div class="v" id="k_by">–</div></div>
+    <div class="kpi"><div class="l">Avg. packets/sec</div><div class="v" id="k_pps">–</div></div>
+    <div class="kpi"><div class="l">Alerts</div><div class="v" id="k_al">–</div></div>
+  </div>
+
+  <div class="card">
+    <div class="hd"><h2>2. Alerts</h2><div class="tools">
+      <button class="sbtn" id="dl_csv">Download CSV</button><button class="sbtn" id="dl_json">Download JSON</button></div></div>
+    <div class="alerts" id="alerts"></div>
+  </div>
+
+  <div class="row3">
+    <div class="card"><h2>Traffic over time <small>packets per second</small></h2>
+      <div id="tl"></div>
+      <div class="legend"><span><i style="background:var(--tot)"></i>All packets</span><span><i style="background:var(--syn)"></i>TCP SYN (no ACK)</span><span><i style="background:var(--icmp)"></i>ICMP echo requests</span></div>
+    </div>
+    <div class="card"><h2>Protocols</h2><div id="protos"></div></div>
+    <div class="card"><h2>Top talkers <small>by packets sent</small></h2><div id="talkers"></div></div>
+  </div>
+
+  <div class="card">
+    <div class="hd"><h2>3. Packet list</h2><small class="note" id="rowsnote"></small>
+      <div class="tools"><input class="filter" id="filter" placeholder="Filter: IP, protocol or text (e.g. SYN, 10.0.0.66, DNS)"></div></div>
+    <div class="tbl"><table><thead><tr><th>No.</th><th>Time</th><th>Source</th><th>Destination</th><th>Protocol</th><th>Length</th><th>Info</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="more" id="more"></div>
+  </div>
+</div>
+
+<div class="card how">
+  <h2>How it works</h2>
+  <ol>
+    <li>The capture file is parsed byte by byte (pcap / pcapng → Ethernet → IPv4 → TCP / UDP / ICMP, and ARP) by the C++ engine.</li>
+    <li>Per-source and per-target counters are kept for every second: SYNs without a completed handshake, ping requests, distinct ports probed, TTL values, and which MAC address claims each IP.</li>
+    <li>Rule-based detectors compare those counters with the thresholds above and raise alerts, each mapped (indicatively) to a MITRE ATT&amp;CK technique with a recommended response.</li>
+  </ol>
+  <p class="note"><b>Honest scope.</b> The sample captures are <i>simulated</i> traffic made with a Scapy script, not recordings of real attacks. Detection is threshold-based, not machine learning, so the thresholds may need tuning for a busy real network. A web browser cannot capture live network traffic, so live monitoring is done with the command-line version: <code>sudo ./traffic_analyzer -i eth0 -t 60</code>.</p>
+</div>
+</main>
+<footer>Network Traffic Analyzer · Md Rizwan Karim Lam · <a href="https://github.com/rizwankarimlam/Network-Traffic-Analyzer">GitHub</a></footer>
+
+<script>
+/*NTA_WASM*/
+</script>
+<script>
+const $ = id => document.getElementById(id);
+const SCEN = [
+  ["mixed_attacks", "All attacks", "Every attack type in one capture"],
+  ["normal_traffic", "Normal traffic", "Browsing, DNS, HTTPS — no attack"],
+  ["ddos_attack", "DDoS", "SYN flood from 2,000 spoofed IPs"],
+  ["syn_flood", "SYN flood", "One source, 500 SYN/sec"],
+  ["port_scan", "Port scan", "Ports 1–1024 probed"],
+  ["icmp_flood", "ICMP flood", "300 pings/sec"],
+  ["arp_spoofing", "ARP spoofing", "Fake gateway MAC (MITM)"],
+  ["ip_spoofing", "IP spoofing", "Forged source, wrong TTL"],
+];
+const SEVC = {CRITICAL: "var(--crit)", HIGH: "var(--high)", MEDIUM: "var(--med)", LOW: "var(--low)"};
+let M = null, current = null, result = null, shown = 300;
+
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function fmtBytes(b) { return b < 1024 ? b + " B" : b < 1048576 ? (b / 1024).toFixed(1) + " KB" : (b / 1048576).toFixed(1) + " MB"; }
+function fmtN(n) { return Number(n).toLocaleString("en-US"); }
+function setStatus(msg, err) { const s = $("status"); s.textContent = msg; s.className = "status" + (err ? " err" : ""); }
+
+$("scen").innerHTML = SCEN.map(([k, t, d]) =>
+  `<button class="btn" data-k="${k}"><span class="t">${t}</span><span class="d">${d}</span></button>`).join("");
+$("scen").onclick = e => { const b = e.target.closest(".btn"); if (b) loadSample(b.dataset.k); };
+
+async function loadSample(key) {
+  document.querySelectorAll("#scen .btn").forEach(b => b.classList.toggle("on", b.dataset.k === key));
+  setStatus("Loading " + key + ".pcap …");
+  try {
+    const r = await fetch("samples/" + key + ".pcap");
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    current = {name: key + ".pcap", bytes: new Uint8Array(await r.arrayBuffer()), sample: true};
+    analyze();
+  } catch (e) { setStatus("Could not load the sample (" + e.message + "). Open the page from GitHub Pages or a local web server.", true); }
+}
+
+function openFile(f) {
+  if (!f) return;
+  if (f.size > 200 * 1048576) return setStatus("That file is larger than 200 MB; please trim it in Wireshark first.", true);
+  document.querySelectorAll("#scen .btn").forEach(b => b.classList.remove("on"));
+  const rd = new FileReader();
+  rd.onload = () => { current = {name: f.name, bytes: new Uint8Array(rd.result)}; analyze(); };
+  rd.readAsArrayBuffer(f);
+}
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+$("file").onchange = e => openFile(e.target.files[0]);
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); openFile(e.dataTransfer.files[0]); };
+["t_syn", "t_icmp", "t_scan", "t_ttl", "t_ddos"].forEach(id => $(id).onchange = () => current && analyze());
+
+function analyze() {
+  if (!M || !current) return;
+  const t0 = performance.now();
+  const n = current.bytes.length, p = M._nta_alloc(n);
+  M.HEAPU8.set(current.bytes, p);
+  const th = ["t_syn", "t_icmp", "t_scan", "t_ttl", "t_ddos"].map(id => Math.max(1, parseInt($(id).value) || 1));
+  const json = M.UTF8ToString(M._nta_analyze(p, n, ...th));
+  M._nta_free(p);
+  const r = JSON.parse(json);
+  const ms = performance.now() - t0;
+  if (r.error) { $("results").classList.add("hidden"); return setStatus(current.name + ": " + r.error, true); }
+  result = r; shown = 300;
+  setStatus(`${current.name} — ${fmtN(r.packets)} packets analyzed by the C++ engine in ${ms.toFixed(0)} ms.`);
+  render();
+}
+
+function render() {
+  const r = result;
+  $("results").classList.remove("hidden");
+  $("k_pk").textContent = fmtN(r.packets);
+  $("k_du").textContent = r.duration.toFixed(1) + " s";
+  $("k_by").textContent = fmtBytes(r.bytes);
+  $("k_pps").textContent = fmtN(Math.round(r.packets / Math.max(r.duration, 1)));
+  const top = r.alerts[0];
+  $("k_al").textContent = r.alerts.length;
+  $("k_al").style.color = top ? SEVC[top.severity] : "var(--ok)";
+
+  $("alerts").innerHTML = r.alerts.length ? r.alerts.map(a => `
+    <div class="alert" style="--c:${SEVC[a.severity]}">
+      <div class="top"><span class="sev">${a.severity}</span><span class="ty">${esc(a.type)}</span></div>
+      <div class="de">${esc(a.detail)}</div>
+      <div class="meta"><b>MITRE ATT&amp;CK:</b> ${esc(a.mitre)}</div>
+      <div class="meta"><b>Recommended action:</b> ${esc(a.advice)}</div>
+    </div>`).join("")
+    : `<div class="none">✓ No suspicious activity detected with the current thresholds.</div>`;
+
+  drawTimeline(r.timeline);
+  const protos = Object.entries(r.protocols);
+  bars("protos", protos, "var(--hi)", "p");
+  const sus = new Set(r.alerts.map(a => a.subject));
+  bars("talkers", r.talkers.slice(0, 8), null, "t", sus);
+  renderRows();
+}
+
+function bars(id, items, color, kind, sus) {
+  const max = Math.max(1, ...items.map(x => x[1]));
+  $(id).innerHTML = items.map(([n, c]) => {
+    const col = kind === "t" ? (sus.has(n) ? "var(--crit)" : "var(--tot)") : color;
+    return `<div class="hbar"><span class="n" title="${esc(n)}">${esc(n)}</span><span class="b"><span style="width:${(c / max * 100).toFixed(1)}%;background:${col}"></span></span><span class="c">${fmtN(c)}</span></div>`;
+  }).join("") || `<div class="note">No data</div>`;
+}
+
+function drawTimeline(tl) {
+  const W = 640, H = 220, L = 44, R = 10, T = 10, B = 26;
+  if (!tl.length) { $("tl").innerHTML = '<div class="note">No timed packets.</div>'; return; }
+  const xmax = Math.max(1, tl[tl.length - 1][0]), ymax = Math.max(1, ...tl.map(p => p[1]));
+  const nice = (v => { const e = Math.pow(10, Math.floor(Math.log10(v))); return Math.ceil(v / e) * e; })(ymax);
+  const x = s => L + s / xmax * (W - L - R), y = v => T + (1 - v / nice) * (H - T - B);
+  const path = (i) => tl.map((p, k) => (k ? "L" : "M") + x(p[0]).toFixed(1) + "," + y(p[i]).toFixed(1)).join("");
+  const area = (i) => path(i) + `L${x(tl[tl.length - 1][0]).toFixed(1)},${y(0)}L${x(tl[0][0]).toFixed(1)},${y(0)}Z`;
+  let g = "";
+  for (let k = 0; k <= 4; k++) {
+    const v = nice * k / 4, yy = y(v);
+    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#1f2a44"/><text x="${L - 6}" y="${yy + 4}" text-anchor="end">${fmtN(Math.round(v))}</text>`;
+  }
+  for (let k = 0; k <= 5; k++) {
+    const s = xmax * k / 5;
+    g += `<text x="${x(s)}" y="${H - 8}" text-anchor="middle">${s.toFixed(0)}s</text>`;
+  }
+  $("tl").innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Packets per second over time">${g}
+    <path d="${area(1)}" fill="var(--tot)" opacity=".15"/><path d="${path(1)}" fill="none" stroke="var(--tot)" stroke-width="2"/>
+    <path d="${path(2)}" fill="none" stroke="var(--syn)" stroke-width="1.6"/>
+    <path d="${path(3)}" fill="none" stroke="var(--icmp)" stroke-width="1.6"/></svg>`;
+}
+
+function renderRows() {
+  const q = $("filter").value.trim().toLowerCase();
+  const sus = new Set(result.alerts.filter(a => !a.type.startsWith("ARP")).map(a => a.subject));
+  // For ARP spoofing, the first MAC seen for an IP is treated as genuine; later different MACs are the forged replies.
+  const arpIps = new Set(result.alerts.filter(a => a.type.startsWith("ARP")).map(a => a.subject));
+  const firstMac = {};
+  for (const r of result.rows) {
+    const m = r[4] === "ARP" && r[6].match(/^([\d.]+) is at (\S+)/);
+    if (m && !(m[1] in firstMac)) firstMac[m[1]] = m[2];
+  }
+  const all = result.rows.filter(r => !q || r.join(" ").toLowerCase().includes(q));
+  const vis = all.slice(0, shown);
+  $("rows").innerHTML = vis.map(r => {
+    const m = r[4] === "ARP" && r[6].match(/^([\d.]+) is at (\S+)/);
+    const bad = m ? (arpIps.has(m[1]) && m[2] !== firstMac[m[1]]) : (sus.has(r[2]) || sus.has(r[3])) && r[4] !== "DNS";
+    return `<tr class="${bad ? "sus" : ""}"><td>${r[0]}</td><td>${r[1].toFixed(4)}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td class="p-${esc(r[4])}">${esc(r[4])}</td><td>${r[5]}</td><td>${esc(r[6])}</td></tr>`;
+  }).join("");
+  $("rowsnote").textContent = result.rows.length < result.packets ? `first ${fmtN(result.rows.length)} of ${fmtN(result.packets)} packets` : "";
+  $("more").innerHTML = all.length > shown
+    ? `Showing ${fmtN(shown)} of ${fmtN(all.length)} matching packets. <button class="sbtn" id="showmore">Show more</button> · Rows in red involve an address named in an alert.`
+    : `${fmtN(all.length)} matching packets. Rows in red involve an address named in an alert.`;
+  const sm = $("showmore"); if (sm) sm.onclick = () => { shown += 500; renderRows(); };
+}
+$("filter").oninput = () => { shown = 300; result && renderRows(); };
+
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const base = () => (current ? current.name.replace(/\.[^.]+$/, "") : "capture");
+$("dl_csv").onclick = () => result && download(base() + "_alerts.csv", result.csv, "text/csv");
+$("dl_json").onclick = () => { if (!result) return; const {rows, csv, ...rep} = result; download(base() + "_report.json", JSON.stringify(rep, null, 2), "application/json"); };
+
+createNTA().then(m => { M = m; setStatus("C++ engine ready."); loadSample("mixed_attacks"); })
+  .catch(e => setStatus("Could not start the WebAssembly engine: " + e, true));
+</script>
+</body>
+</html>
